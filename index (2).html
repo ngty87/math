@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>たしざん・ひきざん トレーニング</title>
+    <style>
+        body { font-family: 'Helvetica Neue', Arial, sans-serif; background-color: #f0f9ff; display: flex; flex-direction: row; align-items: center; justify-content: center; min-height: 100vh; margin: 0; color: #333; overflow: hidden; gap: 20px; }
+        #app-container { background-color: white; border-radius: 24px; padding: 40px; box-shadow: 0 15px 35px rgba(0,0,0,0.08); text-align: center; width: 90%; max-width: 520px; position: relative; }
+        h1 { font-size: 32px; color: #0284c7; margin-top: 0; margin-bottom: 5px; line-height: 1.3; }
+        h1 span.sub { font-size: 36px; color: #f59e0b; display: block; margin-top: 5px; }
+        .menu-box { background-color: #f8fafc; border: 2px dashed #cbd5e1; border-radius: 15px; padding: 25px; margin-top: 25px; margin-bottom: 25px; text-align: left; }
+        .guide-text { font-size: 18px; font-weight: bold; color: #475569; margin-bottom: 15px; border-bottom: 2px solid #e2e8f0; padding-bottom: 10px; }
+        .menu-item { font-size: 20px; font-weight: bold; margin: 15px 0; line-height: 1.5; }
+        .desc-text { font-size: 15px; color: #ef4444; font-weight: bold; margin-left: 28px; margin-top: 2px; display: block; }
+        .menu-item.locked { color: #94a3b8; }
+        .menu-item.locked .key-badge { background-color: #cbd5e1; color: #94a3b8; }
+        .key-badge { background-color: #475569; color: white; padding: 2px 8px; border-radius: 5px; font-family: monospace; font-weight: bold; margin-right: 8px; }
+        .selected-mode { font-size: 24px; font-weight: bold; color: #3b82f6; margin: 20px 0; text-align: center; background-color: #eff6ff; padding: 10px; border-radius: 10px; }
+        .timer-container { width: 100%; background-color: #e2e8f0; height: 20px; border-radius: 10px; overflow: hidden; margin-bottom: 15px; box-shadow: inset 0 2px 4px rgba(0,0,0,0.05); }
+        #timer-bar { width: 100%; height: 100%; background: linear-gradient(90deg, #4ade80, #ef4444); background-size: 200% 100%; transition: width 0.1s linear; }
+        #timer-text { font-size: 24px; font-weight: bold; color: #ef4444; margin-bottom: 20px; }
+        #formula-area { font-size: 80px; font-weight: bold; margin: 40px 0; display: flex; justify-content: center; align-items: center; gap: 10px; }
+        #user-input { color: #0284c7; border-bottom: 6px solid #cbd5e1; min-width: 70px; height: 95px; display: inline-block; text-align: center; }
+        #full-screen-overlay { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; display: flex; align-items: center; justify-content: center; font-size: 300px; font-weight: bold; z-index: 999; pointer-events: none; opacity: 0; transition: opacity 0.1s ease-out; }
+        .overlay-correct { background-color: rgba(220, 252, 231, 0.6); color: #10b981; }
+        .overlay-wrong { background-color: rgba(254, 226, 226, 0.6); color: #ef4444; }
+        #score-panel { font-size: 22px; font-weight: bold; color: #475569; }
+        .weak-title { font-size: 20px; color: #ef4444; font-weight: bold; margin-top: 25px; margin-bottom: 10px; }
+        .weak-list { list-style: none; padding: 0; margin: 0 0 25px 0; font-size: 32px; font-weight: bold; color: #e11d48; display: flex; flex-direction: column; gap: 8px; }
+        .compare-text { font-size: 18px; color: #f59e0b; font-weight: bold; margin-top: 5px; }
+
+        /* 開発モニター：AIデータベース表示用 */
+        #dev-monitor { background-color: #1e293b; color: #38bdf8; border-radius: 16px; padding: 20px; width: 340px; height: 620px; box-shadow: 0 10px 25px rgba(0,0,0,0.15); font-family: monospace; text-align: left; display: flex; flex-direction: column; opacity: 0.9; }
+        .dev-title { font-size: 16px; font-weight: bold; color: #f43f5e; border-bottom: 1px solid #475569; padding-bottom: 8px; margin-bottom: 10px; }
+        .dev-table-header { display: flex; justify-content: space-between; color: #cbd5e1; font-size: 12px; border-bottom: 1px dashed #475569; padding-bottom: 4px; margin-bottom: 6px; }
+        .dev-list { overflow-y: auto; flex-grow: 1; font-size: 13px; line-height: 1.6; color: #e2e8f0; }
+        .dev-row { display: flex; justify-content: space-between; border-bottom: 1px solid #334155; padding: 3px 0; }
+        .dev-row.highlight { background-color: #1e1b4b; color: #f59e0b; }
+        
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+
+<div id="app-container">
+    <h1>くりあがり・くりさがり<span class="sub">ＡＩトレーニング！</span></h1>
+    
+    <div id="menu-layer-1">
+        <div class="menu-box">
+            <div class="guide-text">どちらの トレーニングを する？</div>
+            <div class="menu-item"><span class="key-badge">+</span> たしざん トレーニング</div>
+            <div class="menu-item"><span class="key-badge">-</span> ひきざん トレーニング</div>
+        </div>
+    </div>
+
+    <div id="menu-layer-2" class="hidden">
+        <div class="selected-mode" id="layer2-current-mode">【たしざん】</div>
+        <div class="menu-box">
+            <div class="guide-text">チャレンジを えらんでね</div>
+            <div class="menu-item"><span class="key-badge">1</span> （１）４３もん チャレンジ<span class="desc-text">※ぜんぶを できるだけはやく クリアしよう！</span></div>
+            <div class="menu-item locked" id="menu-item-tokkun"><span class="key-badge">2</span> （２）３０びょう チャレンジ<span class="desc-text" id="tokkun-desc">※まずクリアしてね</span></div>
+            <div class="menu-item" style="margin-top: 25px; border-top: 1px dashed #cbd5e1; padding-top: 15px;"><span class="key-badge">3</span> （３）さいしょの がめんにもどる</div>
+        </div>
+    </div>
+
+    <div id="game-screen" class="hidden">
+        <div class="timer-container"><div id="timer-bar"></div></div>
+        <div id="timer-text">タイム: <span id="timer-num">0.0</span> 秒</div>
+        <div id="formula-area"><span id="formula-text">5 + 6 = </span><span id="user-input"></span></div>
+        <div id="score-panel"><span id="score-label">せいかい数:</span> <span id="score" style="color:#0284c7; font-size:28px;">0</span> / <span id="target-count">43</span></div>
+    </div>
+
+    <div id="end-screen" class="hidden">
+        <h2 id="end-title" style="font-size: 32px; color: #ef4444;">クリア！</h2>
+        <div id="end-body" style="font-size: 26px; font-weight: bold;">せいかいは <span id="final-score" style="font-size: 48px; color: #10b981;">0</span> もん！</div>
+        <div id="time-comparison" class="compare-text"></div>
+        <div id="weak-section" class="hidden"><div class="weak-title">🔥 つぎ がんばる もんだい（にがてトップ3）</div><ul class="weak-list" id="weak-display-list"></ul></div>
+        <div class="guide-box" style="text-align: center;"><span class="key-badge">Enter</span> キー をおすと、サブメニューに もどるよ！</div>
+    </div>
+</div>
+
+<div id="dev-monitor">
+    <div class="dev-title">⚙️ かいはつ：ブラックリスト</div>
+    <div style="font-size:10px; color:#94a3b8; margin-bottom:5px;">※平均解答時間が遅い順</div>
+    <div class="dev-table-header"><span>もんだい</span><span>回数</span><span>平均秒数</span></div>
+    <div class="dev-list" id="dev-data-list"></div>
+</div>
+
+<div id="full-screen-overlay">〇</div>
+
+<script>
+    let menuState = 'layer1'; let playType = 'tokkun'; let mode = 'add';
+    let score = 0; let challengeTimeElapsed = 0; let msLeft = 30000; let timerInterval = null;
+    let currentAnswer = 0; let currentInput = "";
+    let lastClearTimeAdd = null; let lastClearTimeSub = null;
+    let isUnlockedAdd = false; let isUnlockedSub = false;
+
+    let aiQuestionStats = [];
+    let problemQueue = []; 
+    let currentProblem = null; 
+    let questionStartTime = 0; 
+
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    function playSound(type) {
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const osc = audioCtx.createOscillator(); const gain = audioCtx.createGain();
+        osc.connect(gain); gain.connect(audioCtx.destination); const now = audioCtx.currentTime;
+        if (type === 'click') { osc.type = 'sine'; osc.frequency.setValueAtTime(800, now); gain.gain.setValueAtTime(0.1, now); gain.gain.exponentialRampToValueAtTime(0.01, now + 0.05); osc.start(now); osc.stop(now + 0.05); }
+        else if (type === 'correct') { osc.type = 'triangle'; osc.frequency.setValueAtTime(523.25, now); osc.frequency.setValueAtTime(659.25, now + 0.08); osc.frequency.setValueAtTime(783.99, now + 0.16); osc.frequency.setValueAtTime(1046.50, now + 0.24); gain.gain.setValueAtTime(0.15, now); gain.gain.exponentialRampToValueAtTime(0.01, now + 0.4); osc.start(now); osc.stop(now + 0.4); }
+        else if (type === 'wrong') { osc.type = 'sawtooth'; osc.frequency.setValueAtTime(150, now); osc.frequency.setValueAtTime(145, now + 0.15); gain.gain.setValueAtTime(0.15, now); gain.gain.exponentialRampToValueAtTime(0.01, now + 0.3); osc.start(now); osc.stop(now + 0.3); }
+    }
+
+    function generateBaseProblems() {
+        let list = [];
+        if (mode === 'add') {
+            for (let n1 = 2; n1 <= 9; n1++) {
+                for (let n2 = 2; n2 <= 9; n2++) {
+                    if (n1 + n2 >= 10) list.push({n1, n2});
+                }
+            }
+        } else {
+            for (let n1 = 11; n1 <= 18; n1++) {
+                let minSub = (n1 % 10) + 1; 
+                for (let n2 = minSub; n2 <= 9; n2++) {
+                    list.push({n1, n2});
+                }
+            }
+        }
+        for (let i = list.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [list[i], list[j]] = [list[j], list[i]];
+        }
+        return list;
+    }
+
+    function updateDevMonitor() {
+        const devListEl = document.getElementById('dev-data-list'); if (!devListEl) return;
+        devListEl.innerHTML = "";
+        let filtered = aiQuestionStats.filter(s => s.mode === mode);
+        filtered.sort((a, b) => {
+            let avgA = a.count > 0 ? (a.totalTime / a.count) : 0;
+            let avgB = b.count > 0 ? (b.totalTime / b.count) : 0;
+            if (a.count === 0 && b.count > 0) return 1; if (b.count === 0 && a.count > 0) return -1;
+            return avgB - avgA;
+        });
+        let sign = (mode === 'add') ? '+' : '-';
+        filtered.forEach(s => {
+            let avgSec = s.count > 0 ? (s.totalTime / s.count / 1000).toFixed(2) : "未解答";
+            let row = document.createElement('div'); row.className = 'dev-row';
+            if (currentProblem && currentProblem.n1 === s.num1 && currentProblem.n2 === s.num2) row.classList.add('highlight');
+            row.innerHTML = `<span>${s.num1} ${sign} ${s.num2}</span><span style="text-align:center; width:40px;">${s.count}</span><span style="text-align:right; color:#f43f5e; width:80px;">${avgSec}s</span>`;
+            devListEl.appendChild(row);
+        });
+    }
+
+    function switchLayer(nextLayer) {
+        menuState = nextLayer;
+        document.querySelectorAll('#app-container > div').forEach(el => el.classList.add('hidden'));
+        if (menuState === 'layer1') document.getElementById('menu-layer-1').classList.remove('hidden');
+        else if (menuState === 'layer2') {
+            document.getElementById('layer2-current-mode').innerText = mode === 'add' ? "【たしざん トレーニング】" : "【ひきざん トレーニング】";
+            let unlocked = (mode === 'add') ? isUnlockedAdd : isUnlockedSub;
+            let tokkunItem = document.getElementById('menu-item-tokkun');
+            if (unlocked) { tokkunItem.classList.remove('locked'); document.getElementById('tokkun-desc').innerText = "※３０秒で なんもんとけるかな？"; }
+            else { tokkunItem.classList.add('locked'); document.getElementById('tokkun-desc').innerText = "※まずクリアしてね"; }
+            document.getElementById('menu-layer-2').classList.remove('hidden');
+        } 
+        else if (menuState === 'playing') document.getElementById('game-screen').classList.remove('hidden');
+        else if (menuState === 'end') document.getElementById('end-screen').classList.remove('hidden');
+        updateDevMonitor();
+    }
+
+    function startGame() {
+        score = 0; currentInput = ""; problemQueue = [];
+        let baseList = generateBaseProblems();
+        baseList.forEach(b => {
+            if (!aiQuestionStats.some(s => s.num1 === b.n1 && s.num2 === b.n2 && s.mode === mode)) {
+                aiQuestionStats.push({num1: b.n1, num2: b.n2, mode: mode, totalTime: 0, count: 0});
+            }
+        });
+
+        if (playType === 'challenge') {
+            problemQueue = baseList.map(b => ({n1: b.n1, n2: b.n2}));
+            document.getElementById('target-count').innerText = problemQueue.length;
+        } else {
+            let filtered = aiQuestionStats.filter(s => s.mode === mode);
+            filtered.sort((a, b) => (b.totalTime / (b.count || 1)) - (a.totalTime / (a.count || 1)));
+            problemQueue = filtered.map(s => ({n1: s.num1, n2: s.num2}));
+            document.getElementById('target-count').innerText = "？";
+        }
+        switchLayer('playing'); nextQuestion();
+        clearInterval(timerInterval);
+        if (playType === 'challenge') {
+            challengeTimeElapsed = 0;
+            timerInterval = setInterval(() => { challengeTimeElapsed += 0.1; document.getElementById('timer-num').innerText = challengeTimeElapsed.toFixed(1); }, 100);
+        } else {
+            msLeft = 30000;
+            timerInterval = setInterval(() => { msLeft -= 100; document.getElementById('timer-num').innerText = (msLeft / 1000).toFixed(1); document.getElementById('timer-bar').style.width = (msLeft / 30000 * 100) + '%'; if (msLeft <= 0) endGame(true); }, 100);
+        }
+    }
+
+    function nextQuestion() {
+        if (problemQueue.length === 0) {
+            if (playType === 'challenge') { endGame(false); return; }
+            else { problemQueue = generateBaseProblems().map(b => ({n1: b.n1, n2: b.n2})); }
+        }
+        currentProblem = problemQueue.shift();
+        currentInput = ""; document.getElementById('user-input').innerText = "";
+        let sign = (mode === 'add') ? '+' : '-';
+        currentAnswer = (mode === 'add') ? (currentProblem.n1 + currentProblem.n2) : (currentProblem.n1 - currentProblem.n2);
+        document.getElementById('formula-text').innerText = `${currentProblem.n1} ${sign} ${currentProblem.n2} = `;
+        document.getElementById('score').innerText = score;
+        questionStartTime = performance.now();
+        updateDevMonitor();
+    }
+
+    function handleInput(char) {
+        playSound('click'); currentInput += char; document.getElementById('user-input').innerText = currentInput;
+        const targetStr = currentAnswer.toString();
+        if (targetStr.length > currentInput.length) { if (!targetStr.startsWith(currentInput)) triggerResult(false); return; }
+        triggerResult(currentInput === targetStr);
+    }
+
+    function triggerResult(isCorrect) {
+        const elapsed = performance.now() - questionStartTime;
+        const overlay = document.getElementById('full-screen-overlay');
+        let stats = aiQuestionStats.find(s => s.num1 === currentProblem.n1 && s.num2 === currentProblem.n2 && s.mode === mode);
+        if (stats) { stats.totalTime += isCorrect ? elapsed : 5000; stats.count += 1; }
+        
+        if (isCorrect) {
+            playSound('correct'); overlay.innerText = "〇"; overlay.className = "overlay-correct";
+            score++;
+        } else {
+            playSound('wrong'); overlay.innerText = "×"; overlay.className = "overlay-wrong";
+            problemQueue.push({n1: currentProblem.n1, n2: currentProblem.n2});
+        }
+        updateDevMonitor();
+        overlay.style.opacity = "1";
+        if (playType === 'challenge' && problemQueue.length === 0 && isCorrect) {
+            setTimeout(() => { overlay.style.opacity = "0"; endGame(false); }, 250);
+            return;
+        }
+        setTimeout(() => { overlay.style.opacity = "0"; nextQuestion(); }, 250);
+    }
+
+    function endGame(isTimeUp) {
+        clearInterval(timerInterval);
+        const titleEl = document.getElementById('end-title'); const bodyEl = document.getElementById('end-body'); const compareEl = document.getElementById('time-comparison');
+        compareEl.innerText = ""; 
+        if (playType === 'challenge' && !isTimeUp) {
+            titleEl.innerText = "⭐ クリア！ ⭐"; titleEl.style.color = "#10b981";
+            bodyEl.innerHTML = `タイム: <span style="font-size: 44px; color: #3b82f6;">${challengeTimeElapsed.toFixed(1)}</span> 秒！`;
+            if (mode === 'add') isUnlockedAdd = true; if (mode === 'sub') isUnlockedSub = true;
+            let prev = (mode === 'add') ? lastClearTimeAdd : lastClearTimeSub;
+            if (prev !== null) { let diff = challengeTimeElapsed - prev; compareEl.innerText = diff < 0 ? `さっきより ${Math.abs(diff).toFixed(1)} 秒はやい！` : `さっきより ${diff.toFixed(1)} 秒おそいよ`; }
+            if (mode === 'add') lastClearTimeAdd = challengeTimeElapsed; else lastClearTimeSub = challengeTimeElapsed;
+        } else { titleEl.innerText = "タイムアップ！"; titleEl.style.color = "#ef4444"; bodyEl.innerHTML = `せいかい: <span style="font-size: 48px; color: #10b981;">${score}</span> もん`; }
+        let filtered = aiQuestionStats.filter(s => s.mode === mode && s.count > 0).sort((a, b) => (b.totalTime / b.count) - (a.totalTime / a.count));
+        const weakList = document.getElementById('weak-display-list'); weakList.innerHTML = "";
+        let realWeak = filtered.filter(s => (s.totalTime / s.count) > 1800).slice(0, 3);
+        if (realWeak.length > 0) { realWeak.forEach(s => { let ans = (mode === 'add') ? (s.num1 + s.num2) : (s.num1 - s.num2); let sign = (mode === 'add') ? '+' : '-'; let li = document.createElement('li'); li.innerText = `${s.num1} ${sign} ${s.num2} = ${ans}`; weakList.appendChild(li); }); document.getElementById('weak-section').classList.remove('hidden'); }
+        else document.getElementById('weak-section').classList.add('hidden');
+        switchLayer('end');
+    }
+
+    window.addEventListener('keydown', (e) => {
+        if (['Enter', '+', '-'].includes(e.key)) e.preventDefault(); 
+        if (menuState === 'layer1') { if (e.key === '+') { mode = 'add'; playSound('click'); switchLayer('layer2'); } else if (e.key === '-') { mode = 'sub'; playSound('click'); switchLayer('layer2'); } } 
+        else if (menuState === 'layer2') { let unlocked = (mode === 'add') ? isUnlockedAdd : isUnlockedSub; if (e.key === '1') { playType = 'challenge'; playSound('click'); startGame(); } else if (e.key === '2' && unlocked) { playType = 'tokkun'; playSound('click'); startGame(); } else if (e.key === '3') { playSound('click'); switchLayer('layer1'); } }
+        else if (menuState === 'playing') { if (/^[0-9]$/.test(e.key)) handleInput(e.key); } 
+        else if (menuState === 'end' && e.key === 'Enter') { playSound('click'); switchLayer('layer2'); }
+    });
+    updateDevMonitor();
+</script>
+
+</body>
+</html>
